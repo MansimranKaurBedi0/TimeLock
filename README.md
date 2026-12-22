@@ -46,7 +46,20 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 
 ## Project status
 
-🚧 Planning complete, starting milestone 1 (setup)
+🚧 Milestone 1 (setup) in progress: client and server run locally; MongoDB Atlas and the first Vercel deploy are next.
+
+## Run it locally
+
+Needs Node.js 22.12 or newer.
+
+```bash
+npm run setup          # install everything
+cp .env.example .env   # then fill in MONGODB_URI
+npm run dev            # client on http://localhost:5173, server on http://localhost:5001
+```
+
+Other commands: `npm test`, `npm run lint`, `npm run build`. The app starts without a database;
+`/api/health` then reports it as "not configured".
 
 ## Build plan
 
@@ -113,7 +126,10 @@ time-lock/
 │   │   ├── storage.js      # Cloudinary uploads and signed URLs
 │   │   ├── proofVerifier.js# Gemini proof check
 │   │   └── unlock.js       # isUnlocked(), sendUnlockEmails()
-│   └── app.js
+│   ├── config/db.js        # MongoDB connection
+│   ├── app.js              # Express app (Vercel's entry point)
+│   └── server.js           # starts the app locally
+├── vercel.json             # routes /api to server, everything else to client
 ├── .env.example            # every variable the app needs, with no real values
 └── README.md
 ```
@@ -318,7 +334,8 @@ loses the capsule forever). May come later as an opt-in "extra private" capsule.
 
 **Decision:**
 
-- **Vercel** hosts both the React frontend and the Express backend in one project, deployed on every push to GitHub
+- **Vercel** hosts both the React frontend and the Express backend in one project, deployed on every push to GitHub,
+  using [Vercel Services](https://vercel.com/docs/services) (currently in beta)
 - **MongoDB Atlas** (free tier) hosts the database
 - **Vercel Schedules** calls `/api/jobs/unlock-emails` on a schedule to run `sendUnlockEmails()`
 - Secrets (database URL, JWT secret, encryption key, Cloudinary, Gemini and Resend keys) are set as Vercel environment variables
