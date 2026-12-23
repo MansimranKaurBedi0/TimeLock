@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { apiRequest } from '../api.js'
+import CompleteGoal from '../components/CompleteGoal.jsx'
+import LetterList from '../components/LetterList.jsx'
 import Navbar from '../components/Navbar.jsx'
+import ShareLink from '../components/ShareLink.jsx'
 import { formatDate } from '../formatDate.js'
 
 const Capsule = () => {
@@ -9,6 +12,7 @@ const Capsule = () => {
   const [capsule, setCapsule] = useState(null)
   const [letters, setLetters] = useState([])
   const [letterCount, setLetterCount] = useState(0)
+  const [completionMessage, setCompletionMessage] = useState('')
   const [newLetter, setNewLetter] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -20,6 +24,7 @@ const Capsule = () => {
         setCapsule(data.capsule)
         setLetterCount(data.letterCount)
         setLetters(data.letters || []) // the backend sends letters only when the capsule is open
+        setCompletionMessage(data.completionMessage || '')
       } catch (err) {
         setError(err.message)
       }
@@ -27,6 +32,13 @@ const Capsule = () => {
 
     getCapsule()
   }, [id])
+
+  // runs after the user completes the goal
+  const handleOpen = (data) => {
+    setCapsule(data.capsule)
+    setLetters(data.letters)
+    setCompletionMessage(data.completionMessage)
+  }
 
   const handleAddLetter = async (e) => {
     e.preventDefault()
@@ -66,17 +78,21 @@ const Capsule = () => {
         {!capsule.isOpen && capsule.unlockAt && <p>Opens by itself on {formatDate(capsule.unlockAt)}</p>}
         {!capsule.isOpen && capsule.unlockType === 'code' && <p>Opens with a secret code</p>}
 
-        {capsule.isOpen &&
-          letters.map((letter) => (
-            <div key={letter.id} className="letter">
-              <p className="note">{formatDate(letter.createdAt)}</p>
-              <p className="letter-text">{letter.text}</p>
-            </div>
-          ))}
+        {capsule.unlockType === 'code' && <ShareLink capsuleId={capsule.id} />}
+
+        {completionMessage && (
+          <div className="banner">
+            <p className="letter-text">🎉 How you did it: {completionMessage}</p>
+          </div>
+        )}
+
+        {capsule.isOpen && <LetterList letters={letters} />}
 
         {!capsule.isOpen && (
           <>
             <p>Letters inside: {letterCount}</p>
+
+            {capsule.unlockType === 'goal' && <CompleteGoal capsuleId={capsule.id} onOpen={handleOpen} />}
 
             <form onSubmit={handleAddLetter}>
               <label htmlFor="newLetter">Add another letter</label>
