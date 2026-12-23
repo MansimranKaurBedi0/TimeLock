@@ -46,7 +46,22 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 
 ## Project status
 
-🚧 Planning complete, starting milestone 1 (setup)
+🚧 Milestone 3 (capsules) is built and works locally: users can create all three capsule types, add letters and see their dashboard. Images, proof check and opening with a secret code come next. The first Vercel deploy, with MongoDB Atlas, is still to do.
+
+## Run it locally
+
+Needs Node.js 22.12 or newer and a MongoDB server running on your computer. MongoDB Compass can connect to
+`mongodb://127.0.0.1:27017` to browse the data.
+
+```bash
+npm run setup          # install everything
+cp .env.example .env   # then set JWT_SECRET and ENCRYPTION_KEY (the file says how)
+npm run dev            # client on http://localhost:5173, server on http://localhost:5001
+```
+
+Without a `RESEND_API_KEY`, email links (verification, password reset) are printed in the server terminal instead of being sent.
+
+Other commands: `npm test` (needs the local MongoDB; uses its own throwaway database), `npm run lint`, `npm run build`.
 
 ## Build plan
 
@@ -57,9 +72,9 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 | Field | Notes |
 |---|---|
 | `name`, `email` | email is unique |
-| `passwordHash` | bcrypt |
+| `password` | hashed with bcrypt |
 | `emailVerified` | must be true before creating capsules |
-| `verifyToken`, `resetToken` | one-time tokens, stored hashed, with expiry |
+| `verifyToken`, `resetToken` | one-time tokens for email links, with expiry |
 
 **Capsule**
 
@@ -70,10 +85,9 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 | `unlockType` | `goal` \| `time` \| `code` |
 | `goal` | `{ text, expectedMonths }`, goal capsules only; fixed at creation |
 | `unlockAt` | `time`: chosen date · `goal`: created + expectedMonths × 1.5 · `code`: none |
-| `codeHash` | bcrypt hash of the secret code, code capsules only |
-| `status` | `locked` \| `unlocked` |
-| `unlockedBy`, `unlockedAt` | `proof` \| `time` \| `fallback` \| `code` |
-| `notified` | unlock email sent? |
+| `secretCode` | hashed with bcrypt, code capsules only |
+| `isUnlocked` | becomes true when proof or the secret code is accepted |
+| `notified` | unlock email sent? (milestone 6) |
 
 **CapsuleItem** (letters and images inside a capsule; can be added while locked)
 
@@ -81,9 +95,9 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 |---|---|
 | `capsule` | ref → Capsule |
 | `type` | `letter` \| `image` |
-| `encryptedText` | `{ iv, authTag, data }` for letters (AES-256-GCM) |
-| `cloudinaryId` | private asset ID for images |
-| `addedAt` | |
+| `text` | the encrypted letter, saved as `iv:tag:encryptedText` (AES-256-GCM) |
+| `cloudinaryId` | private asset ID for images (milestone 4) |
+| `createdAt` | when it was added |
 
 **ProofAttempt** (each certificate upload for a goal capsule)
 
@@ -102,18 +116,18 @@ time-lock/
 │   └── src/
 │       ├── pages/          # Login, Signup, Dashboard, CreateCapsule, Capsule, OpenWithCode
 │       ├── components/
-│       └── api/            # calls to the backend
+│       ├── context/        # AuthContext: who is logged in
+│       └── api.js          # sends requests to the backend
 ├── server/                 # Express
+│   ├── config/db.js        # MongoDB connection
 │   ├── models/             # User, Capsule, CapsuleItem, ProofAttempt
+│   ├── controllers/        # the logic for each route
 │   ├── routes/             # auth, capsules, proof, jobs
-│   ├── middleware/         # auth check, rate limiting, error handling
-│   ├── services/
-│   │   ├── crypto.js       # AES-256-GCM encrypt / decrypt
-│   │   ├── email.js        # Resend
-│   │   ├── storage.js      # Cloudinary uploads and signed URLs
-│   │   ├── proofVerifier.js# Gemini proof check
-│   │   └── unlock.js       # isUnlocked(), sendUnlockEmails()
-│   └── app.js
+│   ├── middleware/         # auth check
+│   ├── utils/              # sendEmail, encryption, Cloudinary, Gemini
+│   ├── app.js              # Express app (Vercel's entry point)
+│   └── server.js           # starts the app locally
+├── vercel.json             # routes /api to server, everything else to client
 ├── .env.example            # every variable the app needs, with no real values
 └── README.md
 ```
@@ -236,9 +250,11 @@ Signed URLs keep locked content hidden even if someone guesses or finds a file l
 **Decision:** Build authentication ourselves with email + password.
 
 - Passwords hashed with **bcrypt**
-- A **JWT** sent in an httpOnly cookie identifies the logged-in user
-- **Email verification** at signup, because unlock alerts arrive years later and must reach a real inbox
-- **Forgot password** via a one-time email link
+- A **JWT** in an httpOnly cookie identifies the logged-in user for 7 days
+- Logins, signups and email requests are rate-limited
+- **Email verification** at signup (link valid 24 hours), because unlock alerts arrive years later and must reach a real inbox.
+  Users can log in before verifying, but cannot create capsules until they do
+- **Forgot password** via a one-time email link (valid 1 hour)
 - Google sign-in can be added later (v2)
 
 **Why:** Building auth by hand teaches how it works end to end, costs nothing and adds no third-party dependency.
@@ -264,7 +280,7 @@ Signed URLs keep locked content hidden even if someone guesses or finds a file l
 because free-tier data may be used by Google to improve its products. Before real users upload real certificates,
 switch to the paid tier.
 
-**Design rule:** all AI code lives in one module (`services/proofVerifier.js`), so the provider can be swapped later.
+**Design rule:** all AI code lives in one module (`utils/checkProof.js`), so the provider can be swapped later.
 
 **Why:** Gemini has a free tier for development and reads both images and PDFs.
 
@@ -284,7 +300,7 @@ the next one catches up. The logic lives in one function, `sendUnlockEmails()`, 
 (see decision 10). A late run only delays the email: the capsule itself always opens on time.
 
 **Email service:** **Resend** sends all emails: verification, password reset and unlock alerts.
-All email code lives in one module (`services/email.js`).
+All email code lives in one module (`utils/sendEmail.js`).
 
 **Why:** Resend has a free tier, a simple Node SDK and good inbox delivery. It needs a verified domain,
 which will be set up at deployment; development uses Resend's test sender.
@@ -298,7 +314,8 @@ which will be set up at deployment; development uses Resend's test sender.
 **Decision:** Capsule letters are encrypted by the backend with **AES-256-GCM** before they are saved to MongoDB,
 and decrypted only when an unlocked capsule is opened.
 
-- The encryption key lives in an environment variable (`.env`), never in the database or the repo
+- The encryption key lives in an environment variable (`.env`), never in the database or the repo.
+  If this key is lost or changed, old letters cannot be read any more, so keep a safe copy
 - All traffic uses HTTPS
 - Files stay private in Cloudinary behind signed URLs (see decision 5)
 - Locked content is never sent to the browser; the check happens on the server
@@ -318,8 +335,10 @@ loses the capsule forever). May come later as an opt-in "extra private" capsule.
 
 **Decision:**
 
-- **Vercel** hosts both the React frontend and the Express backend in one project, deployed on every push to GitHub
-- **MongoDB Atlas** (free tier) hosts the database
+- **Vercel** hosts both the React frontend and the Express backend in one project, deployed on every push to GitHub,
+  using [Vercel Services](https://vercel.com/docs/services) (currently in beta)
+- **MongoDB Atlas** (free tier) hosts the database for the deployed app; local development uses a MongoDB server
+  on the developer's computer
 - **Vercel Schedules** calls `/api/jobs/unlock-emails` on a schedule to run `sendUnlockEmails()`
 - Secrets (database URL, JWT secret, encryption key, Cloudinary, Gemini and Resend keys) are set as Vercel environment variables
 
