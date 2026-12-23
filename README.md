@@ -46,20 +46,22 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 
 ## Project status
 
-🚧 Milestone 1 (setup) in progress: client and server run locally; MongoDB Atlas and the first Vercel deploy are next.
+🚧 Milestone 2 (auth) is built and works locally. The first Vercel deploy, with MongoDB Atlas, is still to do.
 
 ## Run it locally
 
-Needs Node.js 22.12 or newer.
+Needs Node.js 22.12 or newer and a MongoDB server running on your computer. MongoDB Compass can connect to
+`mongodb://127.0.0.1:27017` to browse the data.
 
 ```bash
 npm run setup          # install everything
-cp .env.example .env   # then fill in MONGODB_URI
+cp .env.example .env   # then set JWT_SECRET (generate one with: openssl rand -base64 48)
 npm run dev            # client on http://localhost:5173, server on http://localhost:5001
 ```
 
-Other commands: `npm test`, `npm run lint`, `npm run build`. The app starts without a database;
-`/api/health` then reports it as "not configured".
+Without a `RESEND_API_KEY`, email links (verification, password reset) are printed in the server terminal instead of being sent.
+
+Other commands: `npm test` (needs the local MongoDB; uses its own throwaway database), `npm run lint`, `npm run build`.
 
 ## Build plan
 
@@ -72,7 +74,8 @@ Other commands: `npm test`, `npm run lint`, `npm run build`. The app starts with
 | `name`, `email` | email is unique |
 | `passwordHash` | bcrypt |
 | `emailVerified` | must be true before creating capsules |
-| `verifyToken`, `resetToken` | one-time tokens, stored hashed, with expiry |
+| `sessionVersion` | raised on password reset, which logs the user out everywhere |
+| `verifyTokenHash`, `resetTokenHash` | one-time tokens, stored hashed, with expiry |
 
 **Capsule**
 
@@ -115,6 +118,7 @@ time-lock/
 │   └── src/
 │       ├── pages/          # Login, Signup, Dashboard, CreateCapsule, Capsule, OpenWithCode
 │       ├── components/
+│       ├── context/        # who is logged in
 │       └── api/            # calls to the backend
 ├── server/                 # Express
 │   ├── models/             # User, Capsule, CapsuleItem, ProofAttempt
@@ -142,7 +146,7 @@ time-lock/
 4. **Images:** private Cloudinary uploads, signed URLs only after unlock
 5. **Unlock flows:** time and fallback unlock, secret-code page (rate-limited against guessing), proof upload checked by Gemini
 6. **Notifications:** `/api/jobs/unlock-emails` triggered by Vercel Schedules, unlock emails
-7. **Polish and launch:** responsive UI, input validation, tests, custom domain, Resend domain, Gemini paid tier
+7. **Polish and launch:** responsive UI, input validation, tests, shared rate-limit store, custom domain, Resend domain, Gemini paid tier
 
 ### Open questions
 
@@ -252,9 +256,12 @@ Signed URLs keep locked content hidden even if someone guesses or finds a file l
 **Decision:** Build authentication ourselves with email + password.
 
 - Passwords hashed with **bcrypt**
-- A **JWT** sent in an httpOnly cookie identifies the logged-in user
-- **Email verification** at signup, because unlock alerts arrive years later and must reach a real inbox
-- **Forgot password** via a one-time email link
+- A **JWT** in an httpOnly cookie identifies the logged-in user for 7 days
+- A password reset ends every existing session
+- Repeated logins, signups and email requests are rate-limited (in memory for now; needs a shared store before launch)
+- **Email verification** at signup (link valid 24 hours), because unlock alerts arrive years later and must reach a real inbox.
+  Users can log in before verifying, but cannot create capsules until they do
+- **Forgot password** via a one-time email link (valid 1 hour)
 - Google sign-in can be added later (v2)
 
 **Why:** Building auth by hand teaches how it works end to end, costs nothing and adds no third-party dependency.
@@ -336,7 +343,8 @@ loses the capsule forever). May come later as an opt-in "extra private" capsule.
 
 - **Vercel** hosts both the React frontend and the Express backend in one project, deployed on every push to GitHub,
   using [Vercel Services](https://vercel.com/docs/services) (currently in beta)
-- **MongoDB Atlas** (free tier) hosts the database
+- **MongoDB Atlas** (free tier) hosts the database for the deployed app; local development uses a MongoDB server
+  on the developer's computer
 - **Vercel Schedules** calls `/api/jobs/unlock-emails` on a schedule to run `sendUnlockEmails()`
 - Secrets (database URL, JWT secret, encryption key, Cloudinary, Gemini and Resend keys) are set as Vercel environment variables
 
