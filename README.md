@@ -72,10 +72,9 @@ Other commands: `npm test` (needs the local MongoDB; uses its own throwaway data
 | Field | Notes |
 |---|---|
 | `name`, `email` | email is unique |
-| `passwordHash` | bcrypt |
+| `password` | hashed with bcrypt |
 | `emailVerified` | must be true before creating capsules |
-| `sessionVersion` | raised on password reset, which logs the user out everywhere |
-| `verifyTokenHash`, `resetTokenHash` | one-time tokens, stored hashed, with expiry |
+| `verifyToken`, `resetToken` | one-time tokens for email links, with expiry |
 
 **Capsule**
 
@@ -118,19 +117,15 @@ time-lock/
 │   └── src/
 │       ├── pages/          # Login, Signup, Dashboard, CreateCapsule, Capsule, OpenWithCode
 │       ├── components/
-│       ├── context/        # who is logged in
-│       └── api/            # calls to the backend
+│       ├── context/        # AuthContext: who is logged in
+│       └── api.js          # sends requests to the backend
 ├── server/                 # Express
-│   ├── models/             # User, Capsule, CapsuleItem, ProofAttempt
-│   ├── routes/             # auth, capsules, proof, jobs
-│   ├── middleware/         # auth check, rate limiting, error handling
-│   ├── services/
-│   │   ├── crypto.js       # AES-256-GCM encrypt / decrypt
-│   │   ├── email.js        # Resend
-│   │   ├── storage.js      # Cloudinary uploads and signed URLs
-│   │   ├── proofVerifier.js# Gemini proof check
-│   │   └── unlock.js       # isUnlocked(), sendUnlockEmails()
 │   ├── config/db.js        # MongoDB connection
+│   ├── models/             # User, Capsule, CapsuleItem, ProofAttempt
+│   ├── controllers/        # the logic for each route
+│   ├── routes/             # auth, capsules, proof, jobs
+│   ├── middleware/         # auth check
+│   ├── utils/              # sendEmail, encryption, Cloudinary, Gemini
 │   ├── app.js              # Express app (Vercel's entry point)
 │   └── server.js           # starts the app locally
 ├── vercel.json             # routes /api to server, everything else to client
@@ -146,7 +141,7 @@ time-lock/
 4. **Images:** private Cloudinary uploads, signed URLs only after unlock
 5. **Unlock flows:** time and fallback unlock, secret-code page (rate-limited against guessing), proof upload checked by Gemini
 6. **Notifications:** `/api/jobs/unlock-emails` triggered by Vercel Schedules, unlock emails
-7. **Polish and launch:** responsive UI, input validation, tests, shared rate-limit store, custom domain, Resend domain, Gemini paid tier
+7. **Polish and launch:** responsive UI, input validation, tests, custom domain, Resend domain, Gemini paid tier
 
 ### Open questions
 
@@ -257,8 +252,7 @@ Signed URLs keep locked content hidden even if someone guesses or finds a file l
 
 - Passwords hashed with **bcrypt**
 - A **JWT** in an httpOnly cookie identifies the logged-in user for 7 days
-- A password reset ends every existing session
-- Repeated logins, signups and email requests are rate-limited (in memory for now; needs a shared store before launch)
+- Logins, signups and email requests are rate-limited
 - **Email verification** at signup (link valid 24 hours), because unlock alerts arrive years later and must reach a real inbox.
   Users can log in before verifying, but cannot create capsules until they do
 - **Forgot password** via a one-time email link (valid 1 hour)
@@ -287,7 +281,7 @@ Signed URLs keep locked content hidden even if someone guesses or finds a file l
 because free-tier data may be used by Google to improve its products. Before real users upload real certificates,
 switch to the paid tier.
 
-**Design rule:** all AI code lives in one module (`services/proofVerifier.js`), so the provider can be swapped later.
+**Design rule:** all AI code lives in one module (`utils/checkProof.js`), so the provider can be swapped later.
 
 **Why:** Gemini has a free tier for development and reads both images and PDFs.
 
@@ -307,7 +301,7 @@ the next one catches up. The logic lives in one function, `sendUnlockEmails()`, 
 (see decision 10). A late run only delays the email: the capsule itself always opens on time.
 
 **Email service:** **Resend** sends all emails: verification, password reset and unlock alerts.
-All email code lives in one module (`services/email.js`).
+All email code lives in one module (`utils/sendEmail.js`).
 
 **Why:** Resend has a free tier, a simple Node SDK and good inbox delivery. It needs a verified domain,
 which will be set up at deployment; development uses Resend's test sender.

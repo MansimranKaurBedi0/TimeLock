@@ -1,35 +1,49 @@
-import { Link, useNavigate, useSearchParams } from 'react-router'
-import { resetPassword } from '../api/auth.js'
-import AuthCard from '../components/AuthCard.jsx'
-import Field from '../components/Field.jsx'
-import Form from '../components/Form.jsx'
-import { useAuth } from '../context/auth.js'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { apiRequest } from '../api.js'
 
-export default function ResetPassword() {
-  const { setUser } = useAuth()
-  const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const token = params.get('token') ?? ''
+const ResetPassword = () => {
+  const [password, setPassword] = useState('')
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [searchParams] = useSearchParams()
+  const token = searchParams.get('token') // from the link in the email
 
-  async function handleSubmit({ password }) {
-    const { message } = await resetPassword({ token, password })
-    setUser(null) // the reset ended every session, including this one
-    navigate('/login', { replace: true, state: { message } })
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+
+    try {
+      const data = await apiRequest('/auth/reset-password', 'POST', { token, password })
+      setMessage(data.message)
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
   return (
-    <AuthCard title="Choose a new password" footer={<Link to="/forgot-password">Get a new link</Link>}>
-      <Form submitLabel="Save password" onSubmit={handleSubmit}>
-        <Field
-          label="New password"
-          name="password"
+    <div className="form-page">
+      <h2>⏳ Time Lock</h2>
+      <form onSubmit={handleSubmit}>
+        <h1>Choose a new password</h1>
+
+        <label htmlFor="password">New password (at least 8 characters)</label>
+        <input
+          id="password"
           type="password"
-          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
           minLength={8}
-          hint="At least 8 characters."
           required
         />
-      </Form>
-    </AuthCard>
+
+        {message && <p>{message}</p>}
+        {error && <p className="error">{error}</p>}
+        <button type="submit">Save password</button>
+      </form>
+      <Link to="/login">Go to log in</Link>
+    </div>
   )
 }
+
+export default ResetPassword

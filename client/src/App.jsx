@@ -1,6 +1,6 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
-import AuthProvider from './context/AuthProvider.jsx'
-import { useAuth } from './context/auth.js'
+import { useContext } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { AuthContext } from './context/AuthContext.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import Login from './pages/Login.jsx'
@@ -8,32 +8,22 @@ import ResetPassword from './pages/ResetPassword.jsx'
 import Signup from './pages/Signup.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
 
-function MembersOnly() {
-  return useAuth().user ? <Outlet /> : <Navigate to="/login" replace />
-}
+const App = () => {
+  const { user } = useContext(AuthContext)
 
-function VisitorsOnly() {
-  return useAuth().user ? <Navigate to="/" replace /> : <Outlet />
-}
-
-export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          <Route element={<MembersOnly />}>
-            <Route index element={<Dashboard />} />
-          </Route>
-          <Route element={<VisitorsOnly />}>
-            <Route path="login" element={<Login />} />
-            <Route path="signup" element={<Signup />} />
-            <Route path="forgot-password" element={<ForgotPassword />} />
-          </Route>
-          <Route path="verify-email" element={<VerifyEmail />} />
-          <Route path="reset-password" element={<ResetPassword />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
+      <Routes>
+        {/* only logged in users can see the dashboard */}
+        <Route path="/" element={user ? <Dashboard /> : <Navigate to="/login" />} />
+        <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
+        <Route path="/signup" element={user ? <Navigate to="/" /> : <Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+      </Routes>
     </BrowserRouter>
   )
 }
+
+export default App

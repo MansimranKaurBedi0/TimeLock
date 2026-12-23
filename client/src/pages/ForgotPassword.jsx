@@ -1,29 +1,40 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { forgotPassword } from '../api/auth.js'
-import AuthCard from '../components/AuthCard.jsx'
-import Field from '../components/Field.jsx'
-import Form from '../components/Form.jsx'
+import { apiRequest } from '../api.js'
 
-export default function ForgotPassword() {
+const ForgotPassword = () => {
+  const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+
+    try {
+      const data = await apiRequest('/auth/forgot-password', 'POST', { email })
+      setMessage(data.message)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
 
   return (
-    <AuthCard
-      title="Reset your password"
-      intro={message ? null : 'Enter your email and we will send you a link.'}
-      footer={<Link to="/login">Back to log in</Link>}
-    >
-      {message ? (
-        <p role="status">{message}</p>
-      ) : (
-        <Form
-          submitLabel="Send link"
-          onSubmit={async ({ email }) => setMessage((await forgotPassword(email)).message)}
-        >
-          <Field label="Email" name="email" type="email" autoComplete="email" required />
-        </Form>
-      )}
-    </AuthCard>
+    <div className="form-page">
+      <h2>⏳ Time Lock</h2>
+      <form onSubmit={handleSubmit}>
+        <h1>Forgot password</h1>
+
+        <label htmlFor="email">Email</label>
+        <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+
+        {message && <p>{message}</p>}
+        {error && <p className="error">{error}</p>}
+        <button type="submit">Send reset link</button>
+      </form>
+      <Link to="/login">Back to log in</Link>
+    </div>
   )
 }
+
+export default ForgotPassword

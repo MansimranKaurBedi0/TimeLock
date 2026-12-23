@@ -1,32 +1,26 @@
-import cookieParser from 'cookie-parser'
 import express from 'express'
-import { connectDB } from './config/db.js'
-import { errorHandler, notFound } from './middleware/errors.js'
-import authRoutes from './routes/auth.js'
-import healthRoutes from './routes/health.js'
+import cookieParser from 'cookie-parser'
+import connectDB from './config/db.js'
+import authRoutes from './routes/authRoutes.js'
 
-// The Express app itself. Vercel imports this file directly;
-// server.js starts it on a port for local development.
 const app = express()
 
-app.disable('x-powered-by')
-// Behind Vercel's proxy, the visitor's real IP is in X-Forwarded-For.
-// Rate limits need it. Locally there is no proxy, so the header is not trusted.
-if (process.env.VERCEL) app.set('trust proxy', 1)
+connectDB()
 
+app.set('trust proxy', 1) // needed on Vercel to get the real IP for rate limiting
 app.use(express.json())
 app.use(cookieParser())
 
-app.use('/api/health', healthRoutes)
-
-// Everything below needs the database.
-app.use('/api/auth', async (req, res, next) => {
-  await connectDB()
-  next()
+app.get('/api/health', (req, res) => {
+  res.json({ message: 'Server is running' })
 })
+
 app.use('/api/auth', authRoutes)
 
-app.use(notFound)
-app.use(errorHandler)
+// runs when any route throws an error
+app.use((err, req, res, next) => {
+  console.log(err)
+  res.status(500).json({ message: 'Something went wrong' })
+})
 
 export default app

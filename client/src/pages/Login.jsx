@@ -1,31 +1,56 @@
-import { Link, useLocation } from 'react-router'
-import { login } from '../api/auth.js'
-import AuthCard from '../components/AuthCard.jsx'
-import Field from '../components/Field.jsx'
-import Form from '../components/Form.jsx'
-import { useAuth } from '../context/auth.js'
+import { useContext, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { apiRequest } from '../api.js'
+import { AuthContext } from '../context/AuthContext.jsx'
 
-export default function Login() {
-  const { setUser } = useAuth()
-  const { state } = useLocation()
+const Login = () => {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const { setUser } = useContext(AuthContext)
+  const navigate = useNavigate()
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+
+    try {
+      const data = await apiRequest('/auth/login', 'POST', { email, password })
+      setUser(data.user)
+      navigate('/')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
 
   return (
-    <AuthCard
-      title="Log in"
-      intro={state?.message}
-      footer={
-        <>
-          New here? <Link to="/signup">Create an account</Link>
-        </>
-      }
-    >
-      <Form submitLabel="Log in" onSubmit={async (values) => setUser((await login(values)).user)}>
-        <Field label="Email" name="email" type="email" autoComplete="email" required />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-        <Link className="small" to="/forgot-password">
-          Forgot your password?
-        </Link>
-      </Form>
-    </AuthCard>
+    <div className="form-page">
+      <h2>⏳ Time Lock</h2>
+      <form onSubmit={handleSubmit}>
+        <h1>Log in</h1>
+
+        <label htmlFor="email">Email</label>
+        <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+
+        <label htmlFor="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+
+        <Link to="/forgot-password">Forgot password?</Link>
+
+        {error && <p className="error">{error}</p>}
+        <button type="submit">Log in</button>
+      </form>
+      <p>
+        New here? <Link to="/signup">Create an account</Link>
+      </p>
+    </div>
   )
 }
+
+export default Login

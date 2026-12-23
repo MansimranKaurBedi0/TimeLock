@@ -1,39 +1,29 @@
-import { useState } from 'react'
-import { logout } from '../api/auth.js'
+import { useContext } from 'react'
+import { apiRequest } from '../api.js'
 import VerifyBanner from '../components/VerifyBanner.jsx'
-import { useAuth } from '../context/auth.js'
+import { AuthContext } from '../context/AuthContext.jsx'
 
-export default function Dashboard() {
-  const { user, setUser } = useAuth()
-  const [error, setError] = useState('')
+const Dashboard = () => {
+  const { user, setUser } = useContext(AuthContext)
 
-  async function handleLogout() {
-    try {
-      await logout()
-      setUser(null)
-    } catch (err) {
-      setError(err.message)
-    }
+  const handleLogout = async () => {
+    await apiRequest('/auth/logout', 'POST')
+    setUser(null)
   }
 
   return (
-    <>
-      <header className="topbar">
-        <span className="brand">⏳ Time Lock</span>
-        <button type="button" className="secondary" onClick={handleLogout}>
-          Log out
-        </button>
-      </header>
-      <main className="dashboard">
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {!user.emailVerified && <VerifyBanner email={user.email} />}
+    <div>
+      <nav>
+        <h2>⏳ Time Lock</h2>
+        <button onClick={handleLogout}>Log out</button>
+      </nav>
+      <div className="dashboard">
+        {!user.emailVerified && <VerifyBanner />}
         <h1>Hello, {user.name}</h1>
-        <p className="muted">You have no capsules yet.</p>
-      </main>
-    </>
+        <p>You have no capsules yet.</p>
+      </div>
+    </div>
   )
 }
+
+export default Dashboard
