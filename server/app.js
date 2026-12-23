@@ -2,6 +2,7 @@ import express from 'express'
 import cookieParser from 'cookie-parser'
 import connectDB from './config/db.js'
 import authRoutes from './routes/authRoutes.js'
+import capsuleRoutes from './routes/capsuleRoutes.js'
 
 const app = express()
 
@@ -16,6 +17,7 @@ app.get('/api/health', (req, res) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/capsules', capsuleRoutes)
 
 // runs when any route throws an error
 app.use((err, req, res, next) => {

@@ -46,7 +46,7 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 
 ## Project status
 
-🚧 Milestone 2 (auth) is built and works locally. The first Vercel deploy, with MongoDB Atlas, is still to do.
+🚧 Milestone 3 (capsules) is built and works locally: users can create all three capsule types, add letters and see their dashboard. Images, proof check and opening with a secret code come next. The first Vercel deploy, with MongoDB Atlas, is still to do.
 
 ## Run it locally
 
@@ -55,7 +55,7 @@ Needs Node.js 22.12 or newer and a MongoDB server running on your computer. Mong
 
 ```bash
 npm run setup          # install everything
-cp .env.example .env   # then set JWT_SECRET (generate one with: openssl rand -base64 48)
+cp .env.example .env   # then set JWT_SECRET and ENCRYPTION_KEY (the file says how)
 npm run dev            # client on http://localhost:5173, server on http://localhost:5001
 ```
 
@@ -85,10 +85,9 @@ Other commands: `npm test` (needs the local MongoDB; uses its own throwaway data
 | `unlockType` | `goal` \| `time` \| `code` |
 | `goal` | `{ text, expectedMonths }`, goal capsules only; fixed at creation |
 | `unlockAt` | `time`: chosen date · `goal`: created + expectedMonths × 1.5 · `code`: none |
-| `codeHash` | bcrypt hash of the secret code, code capsules only |
-| `status` | `locked` \| `unlocked` |
-| `unlockedBy`, `unlockedAt` | `proof` \| `time` \| `fallback` \| `code` |
-| `notified` | unlock email sent? |
+| `secretCode` | hashed with bcrypt, code capsules only |
+| `isUnlocked` | becomes true when proof or the secret code is accepted |
+| `notified` | unlock email sent? (milestone 6) |
 
 **CapsuleItem** (letters and images inside a capsule; can be added while locked)
 
@@ -96,9 +95,9 @@ Other commands: `npm test` (needs the local MongoDB; uses its own throwaway data
 |---|---|
 | `capsule` | ref → Capsule |
 | `type` | `letter` \| `image` |
-| `encryptedText` | `{ iv, authTag, data }` for letters (AES-256-GCM) |
-| `cloudinaryId` | private asset ID for images |
-| `addedAt` | |
+| `text` | the encrypted letter, saved as `iv:tag:encryptedText` (AES-256-GCM) |
+| `cloudinaryId` | private asset ID for images (milestone 4) |
+| `createdAt` | when it was added |
 
 **ProofAttempt** (each certificate upload for a goal capsule)
 
@@ -315,7 +314,8 @@ which will be set up at deployment; development uses Resend's test sender.
 **Decision:** Capsule letters are encrypted by the backend with **AES-256-GCM** before they are saved to MongoDB,
 and decrypted only when an unlocked capsule is opened.
 
-- The encryption key lives in an environment variable (`.env`), never in the database or the repo
+- The encryption key lives in an environment variable (`.env`), never in the database or the repo.
+  If this key is lost or changed, old letters cannot be read any more, so keep a safe copy
 - All traffic uses HTTPS
 - Files stay private in Cloudinary behind signed URLs (see decision 5)
 - Locked content is never sent to the browser; the check happens on the server

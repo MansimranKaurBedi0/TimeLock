@@ -28,26 +28,42 @@ a {
   color: #0f6b5c;
 }
 
-input {
+h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+input,
+textarea,
+select {
   width: 100%;
   padding: 10px;
+  font-family: inherit;
   font-size: 16px;
+  background: white;
   border: 1px solid #7d8a87;
   border-radius: 6px;
 }
 
-button {
+button,
+.button {
   padding: 10px 16px;
   font-size: 16px;
   color: white;
   background: #0f6b5c;
   border: none;
   border-radius: 6px;
+  text-decoration: none;
   cursor: pointer;
 }
 
-button:hover {
+button:hover,
+.button:hover {
   background: #0b5246;
+}
+
+button:disabled {
+  background: #7d8a87;
 }
 
 /* login, signup and password pages */
@@ -79,7 +95,7 @@ form {
   text-align: center;
 }
 
-/* dashboard */
+/* logged in pages */
 nav {
   display: flex;
   justify-content: space-between;
@@ -89,10 +105,57 @@ nav {
   border-bottom: 1px solid #cdd6d3;
 }
 
-.dashboard {
+nav a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   max-width: 800px;
   margin: 0 auto;
   padding: 32px 16px;
+  overflow-wrap: anywhere;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.note {
+  font-size: 14px;
+  color: #5a6865;
+}
+
+/* capsules */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.card,
+.letter {
+  padding: 16px;
+  color: inherit;
+  text-decoration: none;
+  background: white;
+  border: 1px solid #cdd6d3;
+  border-radius: 10px;
+}
+
+.card:hover {
+  border-color: #0f6b5c;
+}
+
+.letter-text {
+  white-space: pre-wrap; /* keeps the line breaks of the letter */
 }
 
 .banner {
@@ -100,7 +163,6 @@ nav {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 24px;
   padding: 16px;
   background: #fdf1d3;
   border-radius: 10px;
