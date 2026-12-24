@@ -8,6 +8,7 @@ const capsuleSchema = new mongoose.Schema(
 
     goal: String, // only for goal capsules
     expectedMonths: Number, // only for goal capsules
+    completionMessage: String, // how the user completed the goal, encrypted
     secretCode: String, // only for code capsules, hashed with bcrypt
 
     unlockAt: Date, // the capsule opens by itself on this date

@@ -6,6 +6,7 @@ import CreateCapsule from './pages/CreateCapsule.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import Login from './pages/Login.jsx'
+import OpenWithCode from './pages/OpenWithCode.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
 import Signup from './pages/Signup.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
@@ -25,6 +26,7 @@ const App = () => {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/open/:id" element={<OpenWithCode />} />
       </Routes>
     </BrowserRouter>
   )

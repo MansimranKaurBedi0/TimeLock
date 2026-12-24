@@ -31,6 +31,15 @@ const findMyCapsule = async (req) => {
   return Capsule.findOne({ _id: req.params.id, owner: req.user._id })
 }
 
+// gets all letters of a capsule in readable form, use it only for open capsules
+const getLetters = async (capsule) => {
+  const items = await CapsuleItem.find({ capsule: capsule._id }).sort({ createdAt: 1 })
+
+  return items.map((item) => {
+    return { id: item._id, text: decrypt(item.text), createdAt: item.createdAt }
+  })
+}
+
 // expected time + 50% extra, for example 4 years becomes 6 years
 const getGoalUnlockDate = (months) => {
   const today = new Date()
@@ -111,12 +120,10 @@ export const getCapsule = async (req, res) => {
     return res.json({ capsule: getCapsuleData(capsule), letterCount })
   }
 
-  const items = await CapsuleItem.find({ capsule: capsule._id }).sort({ createdAt: 1 })
-  const letters = items.map((item) => {
-    return { id: item._id, text: decrypt(item.text), createdAt: item.createdAt }
-  })
+  const letters = await getLetters(capsule)
+  const completionMessage = capsule.completionMessage ? decrypt(capsule.completionMessage) : ''
 
-  res.json({ capsule: getCapsuleData(capsule), letterCount: letters.length, letters })
+  res.json({ capsule: getCapsuleData(capsule), letterCount: letters.length, letters, completionMessage })
 }
 
 // POST /api/capsules/:id/letters
@@ -137,4 +144,62 @@ export const addLetter = async (req, res) => {
 
   await CapsuleItem.create({ capsule: capsule._id, text: encrypt(letter) })
   res.status(201).json({ message: 'Letter added' })
+}
+
+// POST /api/capsules/:id/complete
+// for now the user writes how they completed the goal, certificate upload will come later
+export const completeGoal = async (req, res) => {
+  const { message } = req.body
+
+  if (!message || message.trim().length < 20) {
+    return res.status(400).json({ message: 'Please write at least 20 characters' })
+  }
+
+  const capsule = await findMyCapsule(req)
+  if (!capsule) {
+    return res.status(404).json({ message: 'Capsule not found' })
+  }
+  if (capsule.unlockType !== 'goal') {
+    return res.status(400).json({ message: 'This capsule does not have a goal' })
+  }
+  if (isOpen(capsule)) {
+    return res.status(400).json({ message: 'This capsule is already open' })
+  }
+
+  capsule.completionMessage = encrypt(message)
+  capsule.isUnlocked = true
+  await capsule.save()
+
+  const letters = await getLetters(capsule)
+  res.json({ capsule: getCapsuleData(capsule), letters, completionMessage: message })
+}
+
+// POST /api/capsules/:id/open
+// no login needed here, because a gift is opened by someone else
+export const openWithCode = async (req, res) => {
+  const { id } = req.params
+  const { secretCode } = req.body
+
+  if (!secretCode) {
+    return res.status(400).json({ message: 'Please enter the secret code' })
+  }
+
+  let capsule = null
+  if (mongoose.isValidObjectId(id)) {
+    capsule = await Capsule.findOne({ _id: id, unlockType: 'code' })
+  }
+  if (!capsule) {
+    return res.status(400).json({ message: 'Wrong link or secret code' })
+  }
+
+  const isMatch = await bcrypt.compare(String(secretCode), capsule.secretCode)
+  if (!isMatch) {
+    return res.status(400).json({ message: 'Wrong link or secret code' })
+  }
+
+  capsule.isUnlocked = true
+  await capsule.save()
+
+  const letters = await getLetters(capsule)
+  res.json({ capsule: getCapsuleData(capsule), letters })
 }

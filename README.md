@@ -46,7 +46,7 @@ Unlike a regular time capsule that opens on a date, a Time Lock capsule opens on
 
 ## Project status
 
-🚧 Milestone 3 (capsules) is built and works locally: users can create all three capsule types, add letters and see their dashboard. Images, proof check and opening with a secret code come next. The first Vercel deploy, with MongoDB Atlas, is still to do.
+🚧 Milestone 3 (capsules) is built and works locally: users can create all three capsule types, add letters and see their dashboard. Gift capsules open with a link and a secret code. Goal capsules open when the user writes how they completed the goal. Image and certificate uploads, and the AI proof check, come later. The first Vercel deploy, with MongoDB Atlas, is still to do.
 
 ## Run it locally
 
@@ -84,9 +84,10 @@ Other commands: `npm test` (needs the local MongoDB; uses its own throwaway data
 | `title` | shown even while locked |
 | `unlockType` | `goal` \| `time` \| `code` |
 | `goal` | `{ text, expectedMonths }`, goal capsules only; fixed at creation |
+| `completionMessage` | how the user completed the goal, encrypted; goal capsules only |
 | `unlockAt` | `time`: chosen date · `goal`: created + expectedMonths × 1.5 · `code`: none |
 | `secretCode` | hashed with bcrypt, code capsules only |
-| `isUnlocked` | becomes true when proof or the secret code is accepted |
+| `isUnlocked` | becomes true when the goal is completed or the secret code is accepted |
 | `notified` | unlock email sent? (milestone 6) |
 
 **CapsuleItem** (letters and images inside a capsule; can be added while locked)
@@ -142,10 +143,6 @@ time-lock/
 6. **Notifications:** `/api/jobs/unlock-emails` triggered by Vercel Schedules, unlock emails
 7. **Polish and launch:** responsive UI, input validation, tests, custom domain, Resend domain, Gemini paid tier
 
-### Open questions
-
-- Does the person receiving a gift (secret-code) capsule need an account, or can they open it from a link plus the code?
-
 ## Design decisions
 
 A log of key decisions made while building Time Lock, and why.
@@ -160,6 +157,8 @@ When creating a capsule, the user picks **one** of three unlock conditions:
 
 - The user writes a goal (e.g. "Get my B.Tech degree") and an **expected completion time** (e.g. 4 years).
 - To unlock, the user uploads proof: a certificate, an offer letter, or anything valid that shows the goal is done.
+- **For now (until uploads are built):** the user writes a short message about how they completed the goal, and the
+  capsule opens. This is only a promise by the user, nothing checks it yet. The message is saved with the capsule.
 - AI analyses the proof: does it match the goal, and does it look genuine? If yes, the capsule unlocks.
 - **Fallback:** if the goal is never achieved, the capsule opens automatically at
   *expected time + 50% buffer* (4 years → opens after 6 years; 1 year → after 18 months).
@@ -173,6 +172,8 @@ When creating a capsule, the user picks **one** of three unlock conditions:
 
 - Made as a **gift for someone else**: the creator sets a secret code and shares it with a friend or family member,
   who enters the code to open the capsule.
+- The person opening it **does not need an account**, only the link and the code. After it is opened, the creator can read it too.
+- Only 10 tries are allowed every 15 minutes, so nobody can guess the code.
 - The code is stored hashed, never as plain text.
 
 **Why:** Different capsules need different keys. A certificate fits "finish my degree", a date fits
@@ -213,7 +214,7 @@ Unlock alerts can still go out by email and browser notifications. A native mobi
 - Dashboard of all capsules, locked 🔒 and unlocked 🔓
 - Email when a capsule unlocks
 
-**Later (v2+):** video and voice notes, share links for gift capsules, countdown timers and themes, mobile app.
+**Later (v2+):** video and voice notes, countdown timers and themes, mobile app.
 
 **Why:** v1 covers the core idea end to end. Video and voice need heavier upload and storage handling,
 so they wait until the basics work.

@@ -139,3 +139,82 @@ test('other people cannot see or change my capsule', async () => {
   assert.equal(wrongId.status, 404)
   assert.equal(loggedOut.status, 401)
 })
+
+test('goal capsule opens when the user writes how they did it', async () => {
+  const created = await request('POST', '/capsules', {
+    title: 'Degree',
+    letter: 'well done',
+    unlockType: 'goal',
+    goal: 'Finish B.Tech',
+    expectedMonths: 48,
+  })
+  const path = `/capsules/${created.data.capsule.id}/complete`
+  const message = 'I passed all my exams in 2030!'
+
+  const tooShort = await request('POST', path, { message: 'done' })
+  const otherUser = await request('POST', path, { message }, otherCookie)
+  assert.equal(tooShort.status, 400)
+  assert.equal(otherUser.status, 404)
+
+  const res = await request('POST', path, { message })
+  assert.equal(res.status, 200)
+  assert.equal(res.data.capsule.isOpen, true)
+  assert.equal(res.data.letters[0].text, 'well done')
+
+  const again = await request('POST', path, { message })
+  assert.equal(again.status, 400)
+
+  const saved = await request('GET', '/capsules/' + created.data.capsule.id)
+  assert.equal(saved.data.completionMessage, message)
+})
+
+test('time and code capsules cannot be opened with a message', async () => {
+  const created = await request('POST', '/capsules', timeCapsule)
+  const res = await request('POST', `/capsules/${created.data.capsule.id}/complete`, {
+    message: 'please open this capsule now',
+  })
+  assert.equal(res.status, 400)
+})
+
+test('gift opens with the right code and without login', async () => {
+  const created = await request('POST', '/capsules', {
+    title: 'Gift',
+    letter: 'happy birthday',
+    unlockType: 'code',
+    secretCode: 'open-sesame',
+  })
+  const id = created.data.capsule.id
+
+  const wrong = await request('POST', `/capsules/${id}/open`, { secretCode: 'wrong-code' }, '')
+  assert.equal(wrong.status, 400)
+  assert.equal(wrong.data.letters, undefined)
+
+  const stillLocked = await request('GET', '/capsules/' + id)
+  assert.equal(stillLocked.data.letters, undefined)
+
+  const right = await request('POST', `/capsules/${id}/open`, { secretCode: 'open-sesame' }, '')
+  assert.equal(right.status, 200)
+  assert.equal(right.data.letters[0].text, 'happy birthday')
+
+  // the person who made it can also read it now
+  const mine = await request('GET', '/capsules/' + id)
+  assert.equal(mine.data.capsule.isOpen, true)
+})
+
+test('other capsule types do not open with a code', async () => {
+  const created = await request('POST', '/capsules', timeCapsule)
+  const res = await request('POST', `/capsules/${created.data.capsule.id}/open`, { secretCode: 'anything' }, '')
+  const wrongId = await request('POST', '/capsules/abc/open', { secretCode: 'anything' }, '')
+
+  assert.equal(res.status, 400)
+  assert.equal(wrongId.status, 400)
+})
+
+// keep this test last, because it uses up all the tries
+test('too many wrong codes are blocked', async () => {
+  let res
+  for (let i = 0; i < 11; i++) {
+    res = await request('POST', '/capsules/abc/open', { secretCode: 'guess' }, '')
+  }
+  assert.equal(res.status, 429)
+})
